@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>集荷コース判定（試作）</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 24px 48px;
+    font-family: "Meiryo UI", "メイリオ", Meiryo, sans-serif;
+    font-size: 20px; color: #333333; background: #FFFFFF; line-height: 1.5;
+  }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 24px; margin: 28px 0 8px; border-bottom: 2px solid #7F7F7F; padding-bottom: 4px; }
+  h3 { font-size: 21px; margin: 20px 0 6px; }
+  .sub { color: #7F7F7F; font-size: 17px; }
+  .note { color: #7F7F7F; font-size: 17px; margin: 4px 0; }
+  .warn { color: #C00000; font-weight: bold; }
+  .ok { color: #548235; font-weight: bold; }
+  .ng { color: #C00000; font-weight: bold; }
+  .em { color: #2F5597; font-weight: bold; }
+  .big { font-size: 44px; font-weight: bold; }
+  nav { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0 8px; }
+  button {
+    font-family: inherit; font-size: 22px; font-weight: bold; cursor: pointer;
+    padding: 12px 24px; border: 2px solid #2F5597; background: #FFFFFF; color: #2F5597;
+    border-radius: 0;
+  }
+  button.on, button.main { background: #2F5597; color: #FFFFFF; }
+  button.small { font-size: 18px; padding: 6px 14px; }
+  .screen { display: none; }
+  .screen.show { display: block; }
+  textarea {
+    width: 100%; height: 160px; font-family: inherit; font-size: 17px; color: #333333;
+    border: 1px solid #7F7F7F; padding: 8px; white-space: pre; overflow: auto;
+  }
+  table { border-collapse: collapse; margin: 6px 0; }
+  th, td { border: 1px solid #7F7F7F; padding: 6px 10px; text-align: left; vertical-align: top; word-break: break-all; }
+  th { font-weight: bold; }
+  td.num, th.num { text-align: right; }
+  .settings td:first-child { width: 360px; }
+  .settings input { font-family: inherit; font-size: 20px; width: 160px; padding: 4px 6px; border: 1px solid #7F7F7F; color: #333333; }
+  .msg { min-height: 1.5em; font-size: 18px; margin: 4px 0 0; }
+  .errs { border: 2px solid #C00000; padding: 8px 14px; margin: 10px 0; }
+  .errs ul { margin: 4px 0; padding-left: 24px; }
+  .summary { display: flex; gap: 48px; flex-wrap: wrap; align-items: flex-end; margin: 10px 0 6px; }
+  .summary div span { display: block; font-size: 18px; color: #7F7F7F; }
+  tr.sel td { border-top: 3px solid #2F5597; border-bottom: 3px solid #2F5597; }
+  .printlist td { padding: 8px 12px; }
+
+  /* 印刷用シート（画面ではプレビュー） */
+  #printArea { margin-top: 12px; }
+  .sheet {
+    width: 277mm; min-height: 190mm; border: 1px solid #7F7F7F; padding: 6mm 8mm; margin-bottom: 16px;
+    font-size: 12pt;
+  }
+  .sheet h1 { font-size: 26pt; margin: 0; }
+  .sheet .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #333333; padding-bottom: 2mm; }
+  .sheet .meta { font-size: 13pt; }
+  .sheet .cols { display: flex; gap: 6mm; margin-top: 4mm; }
+  .sheet .left { width: 150mm; }
+  .sheet .right { flex: 1; }
+  .sheet table { width: 100%; }
+  .sheet th, .sheet td { padding: 1.2mm 2mm; font-size: 12pt; }
+  .sheet .times td { text-align: center; font-size: 13pt; font-weight: bold; padding: 1mm; }
+  .sheet .foot { margin-top: 3mm; font-size: 9pt; color: #7F7F7F; }
+  .sheet .cap { font-size: 13pt; font-weight: bold; margin: 2mm 0 1mm; }
+
+  @page { size: A4 landscape; margin: 10mm; }
+  @media print {
+    body { padding: 0; }
+    body > *:not(#printWrap) { display: none !important; }
+    #printWrap { display: block !important; }
+    #printWrap > *:not(#printArea) { display: none !important; }
+    .sheet { border: none; margin: 0; padding: 0; min-height: 0; page-break-after: always; break-after: page; }
+    .sheet:last-child { page-break-after: auto; break-after: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>集荷コース判定（試作）</h1>
+  <div class="sub">現行コースが回るかをOK/NGで判定し、運転者向けのコース表（A4横）を印刷します。最初はダミーデータが入っています。</div>
+</header>
+
+<nav>
+  <button id="tabData" type="button">① データを貼る</button>
+  <button id="tabJudge" type="button">② 判定を見る</button>
+  <button id="tabPrint" type="button">③ コース表を印刷</button>
+</nav>
+<div id="loadMsg" class="msg"></div>
+
+<!-- ① データ -->
+<section id="scrData" class="screen">
+  <h2>条件の設定</h2>
+  <table class="settings">
+    <tr><td>走行速度（km/h）</td><td><input id="setSpeed" type="number" step="0.1" min="0"></td></tr>
+    <tr><td>停止・発進のロス（秒/回）</td><td><input id="setLoss" type="number" step="1" min="0">
+      <div class="note warn">※要件定義書の値（60秒/回）を初期値にしています。6秒の誤りの可能性があり、確認中です。</div></td></tr>
+    <tr><td>出荷場での荷降ろし（秒/便）</td><td><input id="setDepotSec" type="number" step="1" min="0"> <span class="note">未確認のため0で計算</span></td></tr>
+    <tr><td>牽引できる台車数（台）</td><td><input id="setCarts" type="number" step="1" min="0"> <span class="note">ダミー値</span></td></tr>
+    <tr><td>1コースの稼働率の上限（%）</td><td><input id="setUtil" type="number" step="1" min="0"></td></tr>
+    <tr><td>ストアの余裕（%）</td><td><input id="setMargin" type="number" step="1" min="0"></td></tr>
+    <tr><td>稼働日数（日/月）</td><td><input id="setDays" type="number" step="1" min="0"></td></tr>
+    <tr><td>1マスの大きさ（mm）</td><td><input id="setCell" type="number" step="1" min="0"></td></tr>
+    <tr><td>距離の補正係数（実測÷計算）</td><td><input id="setFactor" type="number" step="0.01" min="0"></td></tr>
+    <tr><td>出発・帰着する地点の名前</td><td><input id="setDepot" type="text"></td></tr>
+  </table>
+  <div id="setMsg" class="msg"></div>
+
+  <h2>表の貼り付け</h2>
+  <div class="note">Excelで範囲をコピーし、枠の中を全部消してから貼り付けて［取り込む］を押します。1行目の見出しはあってもなくても構いません。</div>
+  <div id="pasteArea"></div>
+
+  <h2>やり直し</h2>
+  <button id="btnDummy" type="button" class="small">ダミーデータに戻す</button>
+</section>
+
+<!-- ② 判定 -->
+<section id="scrJudge" class="screen">
+  <div id="judgeSummary"></div>
+  <div class="note warn" id="lossNote"></div>
+  <div id="judgeErrs"></div>
+  <h2>コースごとの判定</h2>
+  <div class="note">周回時間＝走行＋荷役＋停止・発進ロス。［詳しく］で内訳とストアごとの数を表示します。</div>
+  <div id="judgeTable"></div>
+  <div id="judgeDetail"></div>
+</section>
+
+<!-- ③ 印刷 -->
+<div id="printWrap">
+<section id="scrPrint" class="screen">
+  <h2>印刷するコースを選ぶ</h2>
+  <div class="note">ボタンを押すと印刷画面が開きます。用紙はA4横です。下は印刷イメージです。</div>
+  <div id="printList"></div>
+</section>
+<div id="printArea"></div>
+</div>
+
+<script>
+'use strict';
+
+var KEY = '集荷コース編成_データ';
+var MAX_ROWS = 3000;
+
+var TABLES = [
+  { id: 'points', title: '地点（出荷場・ストア・曲がり角）', cols: ['地点名', '種類', 'セル番地', '置ける箱数', '荷役秒/箱'], rest: '',
+    hint: '種類は「出荷場」「ストア」「角」のどれか。置ける箱数と荷役秒はストアだけ入れます。' },
+  { id: 'parts', title: '品番マスタ', cols: ['品番', 'ストア名', '収容数(個/箱)', '1台車の箱数'], rest: '',
+    hint: 'ストア名は地点の表の名前と同じにします。' },
+  { id: 'naiji', title: '内示', cols: ['品番', '月数量(個)'], rest: '',
+    hint: '品番ごとの月の数量です。' },
+  { id: 'courses', title: '現行コース', cols: ['コース名', 'サイクル(分)', '巡回順'], rest: '→',
+    hint: '巡回順は地点名を「→」でつなぎます（曲がり角も入れます）。出荷場は省略すると前後に自動で付きます。' },
+  { id: 'shifts', title: '勤務', cols: ['直', '始業', '終業', '非稼働時間帯'], rest: '、',
+    hint: '非稼働時間帯は「10:00-10:10、12:00-12:45」のように並べます（朝礼・休憩）。日をまたぐ直は終業を翌日の時刻で入れます。' }
+];
+
+var DEFAULT_SETTINGS = { speed: 8, loss: 60, depotSec: 0, carts: 4, util: 85, margin: 5, days: 20, cell: 75, factor: 1, depot: '出荷場' };
+
+var DUMMY = {
+  settings: DEFAULT_SETTINGS,
+  raw: {
+    points: [
+      ['出荷場', '出荷場', 'J100', '', ''],
+      ['ストアA', 'ストア', 'KN100', '6', '10'],
+      ['ストアB', 'ストア', 'WB100', '8', '10'],
+      ['角A1', '角', 'WB400', '', ''],
+      ['ストアC', 'ストア', 'KN400', '6', '10'],
+      ['角A2', '角', 'J400', '', ''],
+      ['ストアD', 'ストア', 'AHP100', '12', '10'],
+      ['ストアE', 'ストア', 'ATD100', '15', '10'],
+      ['ストアF', 'ストア', 'BER100', '10', '10'],
+      ['角B1', '角', 'BQF100', '', ''],
+      ['角B2', '角', 'BQF700', '', ''],
+      ['ストアG', 'ストア', 'ATD700', '8', '10'],
+      ['角B3', '角', 'J700', '', ''],
+      ['角C1', '角', 'J1000', '', ''],
+      ['ストアJ', 'ストア', 'AHP1000', '6', '10'],
+      ['ストアH', 'ストア', 'ATD1000', '6', '10'],
+      ['ストアK', 'ストア', 'BER1000', '6', '10'],
+      ['ストアI', 'ストア', 'BQF1000', '6', '10'],
+      ['角C2', '角', 'BQF100', '', '']
+    ],
+    parts: [
+      ['1001', 'ストアA', '20', '8'], ['1002', 'ストアB', '10', '8'], ['1003', 'ストアC', '8', '8'],
+      ['1004', 'ストアD', '20', '8'], ['1005', 'ストアE', '10', '8'], ['1006', 'ストアF', '12', '6'],
+      ['1007', 'ストアG', '10', '8'], ['1008', 'ストアH', '20', '8'], ['1009', 'ストアI', '15', '8'],
+      ['1010', 'ストアJ', '10', '8'], ['1011', 'ストアK', '10', '8']
+    ],
+    naiji: [
+      ['1001', '40000'], ['1002', '30000'], ['1003', '16000'], ['1004', '60000'], ['1005', '50000'],
+      ['1006', '72000'], ['1007', '20000'], ['1008', '40000'], ['1009', '30000'], ['1010', '20000'], ['1011', '24000']
+    ],
+    courses: [
+      ['コースA', '10', 'ストアA→ストアB→角A1→ストアC→角A2'],
+      ['コースB', '30', 'ストアD→ストアE→ストアF→角B1→角B2→ストアG→角B3'],
+      ['コースC', '10', '角C1→ストアJ→ストアH→ストアK→ストアI→角C2']
+    ],
+    shifts: [
+      ['1直', '8:30', '17:15', '8:30-8:40、10:00-10:10、12:00-12:45、15:00-15:10'],
+      ['2直', '17:30', '2:15', '20:00-20:10、22:00-22:45、0:00-0:10']
+    ]
+  }
+};
+
+var S = null;          // 保存データ
+var M = null;          // 計算結果
+var curTab = 'data';
+var selCourse = 0;
+
+/* ---------- 共通 ---------- */
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function $(id) { return document.getElementById(id); }
+function half(s) {
+  return String(s == null ? '' : s).replace(/[！-～]/g, function (c) {
+    return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+  }).replace(/　/g, ' ').trim();
+}
+function toNum(s) {
+  var t = half(s).replace(/,/g, '');
+  if (t === '') return NaN;
+  var n = Number(t);
+  return isFinite(n) ? n : NaN;
+}
+function fmt(n, d) { return isFinite(n) ? n.toFixed(d) : '－'; }
+function fmtSec(sec) {
+  if (!isFinite(sec)) return '－';
+  var s = Math.round(sec), m = Math.floor(s / 60);
+  return m + '分' + ('0' + (s % 60)).slice(-2) + '秒';
+}
+function hhmm(min) {
+  var m = ((Math.round(min) % 1440) + 1440) % 1440;
+  return Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2);
+}
+function parseTime(s) {
+  var m = /^(\d{1,2})[:：](\d{2})$/.exec(half(s));
+  if (!m) return NaN;
+  var h = +m[1], mi = +m[2];
+  if (h > 47 || mi > 59) return NaN;
+  return h * 60 + mi;
+}
+function okText(ok, text) {
+  return '<span class="' + (ok ? 'ok' : 'ng') + '">' + (ok ? 'OK' : 'NG') + '</span>' + (text ? ' ' + text : '');
+}
+
+/* ---------- 保存・読込 ---------- */
+function normalize(o) {
+  var out = { settings: clone(DEFAULT_SETTINGS), raw: {} };
+  if (o && typeof o.settings === 'object' && o.settings) {
+    Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
+      if (o.settings[k] !== undefined && o.settings[k] !== null) out.settings[k] = o.settings[k];
+    });
+  }
+  TABLES.forEach(function (t) {
+    var rows = o && o.raw && Array.isArray(o.raw[t.id]) ? o.raw[t.id] : [];
+    out.raw[t.id] = rows.filter(Array.isArray).slice(0, MAX_ROWS).map(function (r) {
+      var a = [];
+      for (var i = 0; i < t.cols.length; i++) a.push(r[i] == null ? '' : String(r[i]));
+      return a;
+    });
+  });
+  return out;
+}
+function loadData() {
+  var txt = null;
+  try { txt = localStorage.getItem(KEY); } catch (e) { txt = null; }
+  if (!txt) return { data: normalize(DUMMY), msg: '' };
+  try {
+    var o = JSON.parse(txt);
+    if (!o || typeof o !== 'object') throw new Error('bad');
+    return { data: normalize(o), msg: '' };
+  } catch (e) {
+    return { data: normalize(DUMMY), msg: '保存データが読めなかったため、ダミーデータで開きました。' };
+  }
+}
+function saveData() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+  catch (e) { $('loadMsg').innerHTML = '<span class="warn">保存できませんでした（ブラウザの設定を確認してください）。画面上の計算は続けられます。</span>'; return false; }
+}
+
+/* ---------- 貼り付け ---------- */
+function parsePaste(text, t) {
+  var lines = String(text || '').split(/\r?\n/);
+  var rows = [], first = true;
+  for (var i = 0; i < lines.length && rows.length < MAX_ROWS; i++) {
+    var line = lines[i];
+    if (line.replace(/[\s,\t]/g, '') === '') continue;
+    var cells = line.indexOf('\t') >= 0 ? line.split('\t') : line.split(',');
+    cells = cells.map(function (c) { return c.replace(/^"|"$/g, '').trim(); });
+    if (t.rest && cells.length > t.cols.length) {
+      var head = cells.slice(0, t.cols.length - 1);
+      var tail = cells.slice(t.cols.length - 1).filter(function (c) { return c !== ''; }).join(t.rest);
+      cells = head.concat([tail]);
+    }
+    var r = [];
+    for (var j = 0; j < t.cols.length; j++) r.push(cells[j] == null ? '' : cells[j]);
+    if (first && half(r[0]) === t.cols[0]) { first = false; continue; }
+    first = false;
+    rows.push(r);
+  }
+  return rows;
+}
+function toTsv(t) {
+  var lines = [t.cols.join('\t')];
+  S.raw[t.id].forEach(function (r) { lines.push(r.join('\t')); });
+  return lines.join('\n');
+}
+
+/* ---------- 計算 ---------- */
+function colNum(letters) {
+  var n = 0;
+  for (var i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
+  return n;
+}
+function parseCell(s) {
+  var m = /^([A-Za-z]{1,3})\s*(\d{1,7})$/.exec(half(s));
+  if (!m) return null;
+  var c = colNum(m[1].toUpperCase()), r = +m[2];
+  if (c < 1 || c > 16384 || r < 1 || r > 1048576) return null;
+  return { col: c, row: r };
+}
+function pointType(s) {
+  var t = half(s);
+  if (t.indexOf('出荷') >= 0) return 'depot';
+  if (t.indexOf('ストア') >= 0) return 'store';
+  if (t.indexOf('角') >= 0 || t.indexOf('曲') >= 0 || t.indexOf('分岐') >= 0) return 'corner';
+  return '';
+}
+function splitRoute(s) {
+  return String(s || '').split(/→|->|＞|>|、|,|，/).map(function (x) { return half(x); }).filter(function (x) { return x !== ''; });
+}
+function overlap(a1, a2, b1, b2) { return Math.max(0, Math.min(a2, b2) - Math.max(a1, b1)); }
+
+function build() {
+  var errs = [];
+  var st = {};
+  var setNames = { speed: '走行速度', loss: '停止・発進のロス', depotSec: '出荷場での荷降ろし', carts: '牽引できる台車数',
+    util: '稼働率の上限', margin: 'ストアの余裕', days: '稼働日数', cell: '1マスの大きさ', factor: '補正係数' };
+  Object.keys(setNames).forEach(function (k) {
+    var v = toNum(S.settings[k]);
+    var bad = !isFinite(v) || v < 0 || ((k === 'speed' || k === 'carts' || k === 'util' || k === 'days' || k === 'cell' || k === 'factor') && v <= 0) || (k === 'margin' && v >= 100);
+    if (bad) errs.push('条件の設定：' + setNames[k] + 'の値が正しくありません。');
+    st[k] = bad ? NaN : v;
+  });
+  st.depot = half(S.settings.depot) || '出荷場';
+  var mps = st.speed * 1000 / 3600;
+
+  // 地点
+  var pts = {};
+  S.raw.points.forEach(function (r, i) {
+    var name = half(r[0]), where = '地点' + (i + 1) + '行目';
+    if (!name) { errs.push(where + '：地点名が空です。'); return; }
+    if (pts[name]) { errs.push(where + '：地点名「' + name + '」が重複しています。'); return; }
+    var type = pointType(r[1]);
+    if (!type) { errs.push(where + '（' + name + '）：種類は「出荷場」「ストア」「角」のどれかにしてください。'); return; }
+    var cell = parseCell(r[2]);
+    if (!cell) { errs.push(where + '（' + name + '）：セル番地「' + r[2] + '」が読めません（例：AB120）。'); return; }
+    var p = { name: name, type: type, cellText: half(r[2]).toUpperCase(), col: cell.col, row: cell.row, cap: NaN, handle: NaN };
+    if (type === 'store') {
+      p.cap = toNum(r[3]); p.handle = toNum(r[4]);
+      if (!(p.cap > 0)) errs.push(where + '（' + name + '）：置ける箱数が入っていません。');
+      if (!(p.handle >= 0)) errs.push(where + '（' + name + '）：荷役秒/箱が入っていません。');
+    }
+    pts[name] = p;
+  });
+
+  // 品番
+  var parts = {};
+  S.raw.parts.forEach(function (r, i) {
+    var pn = half(r[0]), where = '品番マスタ' + (i + 1) + '行目';
+    if (!pn) { errs.push(where + '：品番が空です。'); return; }
+    if (parts[pn]) { errs.push(where + '：品番「' + pn + '」が重複しています。'); return; }
+    var store = half(r[1]);
+    if (!pts[store] || pts[store].type !== 'store') { errs.push(where + '（' + pn + '）：ストア「' + store + '」が地点の表にありません。'); return; }
+    var pcs = toNum(r[2]), per = toNum(r[3]);
+    if (!(pcs > 0)) { errs.push(where + '（' + pn + '）：収容数が正しくありません。'); return; }
+    if (!(per > 0)) { errs.push(where + '（' + pn + '）：1台車の箱数が正しくありません。'); return; }
+    parts[pn] = { part: pn, store: store, pcs: pcs, perCart: per };
+  });
+
+  // 勤務
+  var shifts = [], netTotal = 0;
+  S.raw.shifts.forEach(function (r, i) {
+    var where = '勤務' + (i + 1) + '行目';
+    var s = parseTime(r[1]), e = parseTime(r[2]);
+    if (!isFinite(s) || !isFinite(e)) { errs.push(where + '：始業・終業の時刻が読めません（例：8:30）。'); return; }
+    if (e <= s) e += 1440;
+    var brs = [], bad = false;
+    splitRoute(r[3]).forEach(function (b) {
+      var m = /^(.+?)\s*[-－~～〜]\s*(.+)$/.exec(half(b));
+      var bs = m ? parseTime(m[1]) : NaN, be = m ? parseTime(m[2]) : NaN;
+      if (!isFinite(bs) || !isFinite(be)) { bad = true; return; }
+      if (bs < s) bs += 1440;
+      if (be <= bs) be += 1440;
+      brs.push([bs, be]);
+    });
+    if (bad) errs.push(where + '：非稼働時間帯に読めない時刻があります（例：12:00-12:45）。');
+    var net = e - s;
+    brs.forEach(function (b) { net -= overlap(s, e, b[0], b[1]); });
+    if (net <= 0) { errs.push(where + '：稼働時間が0分です。'); return; }
+    shifts.push({ name: half(r[0]) || ('直' + (i + 1)), start: s, end: e, breaks: brs, net: net });
+    netTotal += net;
+  });
+  if (!shifts.length) errs.push('勤務の表が空です。');
+
+  // 内示 → ストアごとの箱/分
+  var storeRate = {}, partRate = {};
+  S.raw.naiji.forEach(function (r, i) {
+    var pn = half(r[0]), where = '内示' + (i + 1) + '行目';
+    if (!pn) { errs.push(where + '：品番が空です。'); return; }
+    var p = parts[pn];
+    if (!p) { errs.push(where + '：品番「' + pn + '」が品番マスタにありません。'); return; }
+    var q = toNum(r[1]);
+    if (!(q >= 0)) { errs.push(where + '（' + pn + '）：月数量が正しくありません。'); return; }
+    if (!(st.days > 0) || !(netTotal > 0)) return;
+    var rate = q / st.days / p.pcs / netTotal; // 箱/分
+    partRate[pn] = (partRate[pn] || 0) + rate;
+    storeRate[p.store] = (storeRate[p.store] || 0) + rate;
+  });
+
+  // コース（全体の入力が欠けていると判定しない）
+  var globalBad = !shifts.length || Object.keys(setNames).some(function (k) { return !isFinite(st[k]); });
+  var courses = [];
+  S.raw.courses.forEach(function (r, i) {
+    var c = { name: half(r[0]) || ('コース' + (i + 1)), cycle: toNum(r[1]), errs: [], path: [], stores: [], lshape: 0 };
+    courses.push(c);
+    if (!(c.cycle > 0)) c.errs.push('サイクル(分)が正しくありません。');
+    var names = splitRoute(r[2]);
+    if (names.length && names[0] !== st.depot) names.unshift(st.depot);
+    if (names.length && names[names.length - 1] !== st.depot) names.push(st.depot);
+    var seen = {};
+    names.forEach(function (n) {
+      var p = pts[n];
+      if (!p) { c.errs.push('地点「' + n + '」が地点の表にありません。'); return; }
+      c.path.push(p);
+      if (p.type === 'store') {
+        if (seen[n]) c.errs.push('ストア「' + n + '」が2回入っています。');
+        seen[n] = true;
+      }
+    });
+    if (!pts[st.depot]) c.errs.push('出発地点「' + st.depot + '」が地点の表にありません。');
+    c.storePts = c.path.filter(function (p) { return p.type === 'store'; });
+    if (!c.storePts.length) c.errs.push('ストアが1つもありません。');
+    c.storePts.forEach(function (p) {
+      if (!(p.cap > 0) || !(p.handle >= 0)) c.errs.push('ストア「' + p.name + '」の置ける箱数か荷役秒が未入力です。');
+    });
+    if (globalBad) c.errs.push('勤務か条件の設定に直す所があります。');
+    if (c.errs.length) return;
+
+    // 走行
+    var cells = 0;
+    for (var k = 1; k < c.path.length; k++) {
+      var a = c.path[k - 1], b = c.path[k];
+      var dc = Math.abs(a.col - b.col), dr = Math.abs(a.row - b.row);
+      if (dc > 0 && dr > 0) c.lshape++;
+      cells += dc + dr;
+    }
+    c.dist = cells * st.cell * st.factor / 1000;
+    c.travel = c.dist / mps;
+    // ストアごと
+    var handle = 0, carts = 0, overOk = true;
+    c.storePts.forEach(function (p) {
+      var rate = storeRate[p.name] || 0;
+      var boxes = rate * c.cycle;
+      var limit = p.cap * (1 - st.margin / 100);
+      var ok = boxes <= limit;
+      if (!ok) overOk = false;
+      var pl = [];
+      Object.keys(parts).forEach(function (pn) {
+        if (parts[pn].store === p.name && partRate[pn]) {
+          var bx = partRate[pn] * c.cycle;
+          pl.push({ part: pn, boxes: bx });
+          carts += bx / parts[pn].perCart;
+        }
+      });
+      handle += boxes * p.handle;
+      c.stores.push({ name: p.name, cell: p.cellText, boxes: boxes, cap: p.cap, limit: limit, ok: ok, parts: pl });
+    });
+    c.handle = handle;
+    c.stops = c.storePts.length + 1;
+    c.lossTotal = c.stops * st.loss;
+    c.depotSec = st.depotSec;
+    c.ct = c.travel + c.handle + c.lossTotal + c.depotSec;
+    c.util = c.ct / (c.cycle * 60);
+    c.utilOk = isFinite(c.util) && c.util <= st.util / 100;
+    c.carts = carts;
+    c.loadRate = carts / st.carts;
+    c.loadOk = isFinite(c.loadRate) && carts <= st.carts;
+    c.overOk = overOk;
+    c.allOk = c.utilOk && c.loadOk && c.overOk;
+    // 便の時刻
+    var ctMin = c.ct / 60, count = 0;
+    c.trips = shifts.map(function (sh) {
+      var times = [];
+      if (!isFinite(ctMin)) return { shift: sh, times: times };
+      for (var t = sh.start, n = 0; t < sh.end && n < 2000; t += c.cycle, n++) {
+        if (t + ctMin > sh.end) break;
+        var hit = sh.breaks.some(function (b) { return t < b[1] && t + ctMin > b[0]; });
+        if (!hit) times.push(t);
+      }
+      count += times.length;
+      return { shift: sh, times: times };
+    });
+    c.tripCount = count;
+  });
+
+  return { st: st, errs: errs, courses: courses };
+}
+
+/* ---------- 画面描画 ---------- */
+var SET_IDS = { speed: 'setSpeed', loss: 'setLoss', depotSec: 'setDepotSec', carts: 'setCarts', util: 'setUtil',
+  margin: 'setMargin', days: 'setDays', cell: 'setCell', factor: 'setFactor', depot: 'setDepot' };
+
+function renderData() {
+  Object.keys(SET_IDS).forEach(function (k) { $(SET_IDS[k]).value = S.settings[k]; });
+  var h = '';
+  TABLES.forEach(function (t) {
+    h += '<h3>' + esc(t.title) + '　<span class="sub">列：' + esc(t.cols.join('／')) + '</span></h3>' +
+      '<div class="note">' + esc(t.hint) + '</div>' +
+      '<textarea id="ta_' + t.id + '" spellcheck="false"></textarea>' +
+      '<div><button type="button" class="main" data-imp="' + t.id + '">取り込む</button> ' +
+      '<span class="msg" id="msg_' + t.id + '">' + S.raw[t.id].length + '行 取り込み済み</span></div>';
+  });
+  $('pasteArea').innerHTML = h;
+  TABLES.forEach(function (t) { $('ta_' + t.id).value = toTsv(t); });
+}
+
+function errBox(list) {
+  if (!list.length) return '';
+  var shown = list.slice(0, 30);
+  return '<div class="errs"><span class="ng">NG 入力に直す所があります（' + list.length + '件）</span><ul>' +
+    shown.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') +
+    (list.length > shown.length ? '<li>ほか' + (list.length - shown.length) + '件</li>' : '') + '</ul></div>';
+}
+
+function renderJudge() {
+  var cs = M.courses;
+  var judged = cs.filter(function (c) { return !c.errs.length; });
+  var okN = judged.filter(function (c) { return c.allOk; }).length;
+  var ngN = judged.length - okN;
+  $('judgeSummary').innerHTML = '<div class="summary">' +
+    '<div><span>コース（＝タグノバ台数・運転者数）</span><span class="big em">' + cs.length + '</span></div>' +
+    '<div><span>OK</span><span class="big ok">' + okN + '</span></div>' +
+    '<div><span>NG</span><span class="big ng">' + ngN + '</span></div>' +
+    (cs.length - judged.length ? '<div><span>判定できない</span><span class="big ng">' + (cs.length - judged.length) + '</span></div>' : '') +
+    '</div>';
+  $('lossNote').textContent = '停止・発進のロスは ' + fmt(M.st.loss, 0) + '秒/回 で計算しています（要件定義書の値。6秒の誤りの可能性があり確認中）。';
+  $('judgeErrs').innerHTML = errBox(M.errs);
+
+  if (!cs.length) { $('judgeTable').innerHTML = '<p>現行コースが入っていません。①で貼り付けてください。</p>'; $('judgeDetail').innerHTML = ''; return; }
+  if (selCourse >= cs.length) selCourse = 0;
+  var h = '<table><tr><th>コース</th><th class="num">サイクル</th><th class="num">周回時間</th><th>稼働率<br><span class="sub">上限' + fmt(M.st.util, 0) + '%</span></th>' +
+    '<th>積載（台車）<br><span class="sub">上限' + fmt(M.st.carts, 0) + '台</span></th><th>置き場のあふれ</th><th>総合</th><th></th></tr>';
+  cs.forEach(function (c, i) {
+    var cls = i === selCourse ? ' class="sel"' : '';
+    if (c.errs.length) {
+      h += '<tr' + cls + '><td>' + esc(c.name) + '</td><td class="num">' + (c.cycle > 0 ? fmt(c.cycle, 0) + '分' : '－') + '</td>' +
+        '<td colspan="5"><span class="ng">NG 判定できない</span>：' + esc(c.errs.join(' ')) + '</td><td></td></tr>';
+      return;
+    }
+    var overNg = c.stores.filter(function (s) { return !s.ok; }).map(function (s) { return s.name; });
+    h += '<tr' + cls + '><td>' + esc(c.name) + '</td><td class="num">' + fmt(c.cycle, 0) + '分</td><td class="num">' + fmtSec(c.ct) + '</td>' +
+      '<td>' + okText(c.utilOk, fmt(c.util * 100, 0) + '%') + '</td>' +
+      '<td>' + okText(c.loadOk, fmt(c.carts, 1) + '台（' + fmt(c.loadRate * 100, 0) + '%）') + '</td>' +
+      '<td>' + okText(c.overOk, overNg.length ? esc(overNg.join('、')) : '') + '</td>' +
+      '<td>' + okText(c.allOk, '') + '</td>' +
+      '<td><button type="button" class="small" data-sel="' + i + '">詳しく</button></td></tr>';
+  });
+  h += '</table>';
+  $('judgeTable').innerHTML = h;
+  renderDetail();
+}
+
+function renderDetail() {
+  var c = M.courses[selCourse];
+  if (!c || c.errs.length) { $('judgeDetail').innerHTML = ''; return; }
+  var h = '<h2>' + esc(c.name) + 'の内訳</h2>' +
+    '<table><tr><th>項目</th><th class="num">時間</th><th>計算の元</th></tr>' +
+    '<tr><td>走行</td><td class="num">' + fmtSec(c.travel) + '</td><td>' + fmt(c.dist, 1) + 'm ÷ ' + fmt(M.st.speed, 1) + 'km/h</td></tr>' +
+    '<tr><td>荷役</td><td class="num">' + fmtSec(c.handle) + '</td><td>1便の箱数 × 荷役秒/箱</td></tr>' +
+    '<tr><td>停止・発進ロス</td><td class="num">' + fmtSec(c.lossTotal) + '</td><td>' + c.stops + '回（ストア' + (c.stops - 1) + '＋出荷場1）× ' + fmt(M.st.loss, 0) + '秒</td></tr>' +
+    '<tr><td>出荷場での荷降ろし</td><td class="num">' + fmtSec(c.depotSec) + '</td><td>条件の設定の値</td></tr>' +
+    '<tr><th>周回時間</th><th class="num">' + fmtSec(c.ct) + '</th><th>サイクル' + fmt(c.cycle, 0) + '分の ' + fmt(c.util * 100, 0) + '%</th></tr></table>' +
+    (c.lshape ? '<div class="note">斜めにつないだ区間が' + c.lshape + 'か所あり、縦＋横の距離で計算しました。曲がり角を入れると正確になります。</div>' : '') +
+    '<h3>ストアごと（1便＝' + fmt(c.cycle, 0) + '分の間にたまる箱）</h3>' +
+    '<table><tr><th>ストア</th><th>位置</th><th class="num">1便の箱数</th><th class="num">置ける箱数</th><th class="num">余裕を引いた上限</th><th>判定</th></tr>';
+  c.stores.forEach(function (s) {
+    h += '<tr><td>' + esc(s.name) + '</td><td>' + esc(s.cell) + '</td><td class="num">' + fmt(s.boxes, 1) + '</td><td class="num">' + fmt(s.cap, 0) +
+      '</td><td class="num">' + fmt(s.limit, 1) + '</td><td>' + okText(s.ok, '') + '</td></tr>';
+  });
+  h += '</table><div class="note">1日の便数：' + c.tripCount + '便（休憩・朝礼と重なる便は運休として数えていません）</div>';
+  $('judgeDetail').innerHTML = h;
+}
+
+function sheetHtml(c) {
+  var today = new Date();
+  var ds = today.getFullYear() + '/' + (today.getMonth() + 1) + '/' + today.getDate();
+  var h = '<div class="sheet"><div class="head"><h1>集荷コース表　' + esc(c.name) + '</h1>' +
+    '<div class="meta">サイクル <b>' + fmt(c.cycle, 0) + '分</b>　周回 約' + fmtSec(c.ct) + '　1日 ' + c.tripCount + '便　判定 ' +
+    (c.allOk ? 'OK' : '<b>NG</b>') + '</div></div><div class="cols"><div class="left">' +
+    '<div class="cap">巡回順（1便で積む箱数は目安）</div><table><tr><th>順</th><th>地点</th><th>位置</th><th class="num">箱数</th><th>品番（箱）</th></tr>' +
+    '<tr><td>出発</td><td>' + esc(M.st.depot) + '</td><td>' + esc(c.path[0].cellText) + '</td><td></td><td></td></tr>';
+  c.stores.forEach(function (s, i) {
+    h += '<tr><td>' + (i + 1) + '</td><td><b>' + esc(s.name) + '</b></td><td>' + esc(s.cell) + '</td><td class="num"><b>' + fmt(s.boxes, 1) + '</b></td><td>' +
+      s.parts.map(function (p) { return esc(p.part) + '（' + fmt(p.boxes, 1) + '）'; }).join('　') + '</td></tr>';
+  });
+  h += '<tr><td>帰着</td><td>' + esc(M.st.depot) + '</td><td>' + esc(c.path[c.path.length - 1].cellText) + '</td><td></td><td></td></tr></table>' +
+    '<div class="note">合計 ' + fmt(c.stores.reduce(function (a, s) { return a + s.boxes; }, 0), 1) + '箱／便　台車 ' + fmt(c.carts, 1) + '台分</div>' +
+    '</div><div class="right"><div class="cap">出発時刻</div>';
+  c.trips.forEach(function (tr) {
+    var sh = tr.shift;
+    h += '<div><b>' + esc(sh.name) + '</b>（' + hhmm(sh.start) + '〜' + hhmm(sh.end) + '）' + tr.times.length + '便</div><table class="times">';
+    if (!tr.times.length) h += '<tr><td>便なし</td></tr>';
+    for (var i = 0; i < tr.times.length; i += 8) {
+      h += '<tr>';
+      for (var j = i; j < i + 8; j++) h += '<td>' + (j < tr.times.length ? hhmm(tr.times[j]) : '') + '</td>';
+      h += '</tr>';
+    }
+    h += '</table>';
+  });
+  h += '<div class="note">休憩・朝礼と重なる便は運休</div></div></div>' +
+    '<div class="foot">作成 ' + ds + '　試作版：数値は入力データからの計算値。停止・発進ロス ' + fmt(M.st.loss, 0) + '秒/回で計算（確認中）。</div></div>';
+  return h;
+}
+
+var printTarget = -1; // -1 = 全コース
+function renderPrint() {
+  var cs = M.courses.filter(function (c) { return !c.errs.length; });
+  var h = '';
+  if (!M.courses.length) h = '<p>現行コースが入っていません。</p>';
+  else {
+    h = '<table class="printlist"><tr><th>コース</th><th>判定</th><th></th></tr>';
+    M.courses.forEach(function (c, i) {
+      h += '<tr><td>' + esc(c.name) + '</td><td>' + (c.errs.length ? '<span class="ng">NG 判定できない</span>' : okText(c.allOk, '')) + '</td><td>' +
+        (c.errs.length ? '入力を直してください' : '<button type="button" class="main" data-print="' + i + '">このコースを印刷</button>') + '</td></tr>';
+    });
+    h += '</table>';
+    if (cs.length > 1) h += '<p><button type="button" class="main" data-print="-1">全コースを印刷（' + cs.length + '枚）</button></p>';
+  }
+  $('printList').innerHTML = h;
+  renderSheets();
+}
+function renderSheets() {
+  var list = M.courses.filter(function (c, i) { return !c.errs.length && (printTarget < 0 || i === printTarget); });
+  $('printArea').innerHTML = curTab === 'print' ? list.map(sheetHtml).join('') : '';
+}
+
+function showTab(t) {
+  curTab = t;
+  [['data', 'tabData', 'scrData'], ['judge', 'tabJudge', 'scrJudge'], ['print', 'tabPrint', 'scrPrint']].forEach(function (x) {
+    $(x[1]).className = x[0] === t ? 'on' : '';
+    $(x[2]).className = 'screen' + (x[0] === t ? ' show' : '');
+  });
+  refresh();
+}
+
+function refresh() {
+  M = build();
+  if (curTab === 'judge') renderJudge();
+  if (curTab === 'print') { printTarget = -1; renderPrint(); } else $('printArea').innerHTML = '';
+}
+
+/* ---------- 操作 ---------- */
+$('tabData').addEventListener('click', function () { showTab('data'); });
+$('tabJudge').addEventListener('click', function () { showTab('judge'); });
+$('tabPrint').addEventListener('click', function () { showTab('print'); });
+
+Object.keys(SET_IDS).forEach(function (k) {
+  $(SET_IDS[k]).addEventListener('change', function () {
+    S.settings[k] = k === 'depot' ? half(this.value) : this.value;
+    saveData();
+    M = build();
+    var bad = M.errs.filter(function (e) { return e.indexOf('条件の設定') === 0; });
+    $('setMsg').innerHTML = bad.length ? '<span class="ng">NG</span> ' + esc(bad.join(' ')) : '<span class="ok">OK</span> 保存しました。';
+  });
+});
+
+$('pasteArea').addEventListener('click', function (ev) {
+  var id = ev.target.getAttribute('data-imp');
+  if (!id) return;
+  var t = TABLES.filter(function (x) { return x.id === id; })[0];
+  var rows = parsePaste($('ta_' + id).value, t);
+  if (!rows.length) { $('msg_' + id).innerHTML = '<span class="ng">NG</span> 取り込める行がありません。'; return; }
+  S.raw[id] = rows;
+  saveData();
+  $('ta_' + id).value = toTsv(t);
+  M = build();
+  $('msg_' + id).innerHTML = '<span class="ok">OK</span> ' + rows.length + '行 取り込みました' + (M.errs.length ? '（直す所が' + M.errs.length + '件あります。②で確認できます）' : '') + '。';
+});
+
+$('judgeTable').addEventListener('click', function (ev) {
+  var v = ev.target.getAttribute('data-sel');
+  if (v === null) return;
+  selCourse = +v;
+  renderJudge();
+  $('judgeDetail').scrollIntoView();
+});
+
+$('printList').addEventListener('click', function (ev) {
+  var v = ev.target.getAttribute('data-print');
+  if (v === null) return;
+  printTarget = +v;
+  renderSheets();
+  window.print();
+});
+
+$('btnDummy').addEventListener('click', function () {
+  if (!confirm('貼り付けたデータと設定を消して、ダミーデータに戻します。よろしいですか？')) return;
+  S = normalize(DUMMY);
+  saveData();
+  renderData();
+  refresh();
+  $('setMsg').textContent = '';
+});
+
+/* ---------- 起動 ---------- */
+(function () {
+  var r = loadData();
+  S = r.data;
+  if (r.msg) $('loadMsg').innerHTML = '<span class="warn">' + esc(r.msg) + '</span>';
+  renderData();
+  showTab('data');
+})();
+</script>
+</body>
+</html>
