@@ -1,0 +1,1106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>名刺管理アプリ</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: #FFFFFF;
+    color: #333333;
+    font-family: "Meiryo UI", "Meiryo", sans-serif;
+    font-size: 18px;
+    line-height: 1.6;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { font-size: 30px; margin: 0; color: #2F5597; line-height: 1.3; }
+  h2 {
+    font-size: 22px; margin: 0 0 18px; padding-bottom: 6px;
+    border-bottom: 3px solid #2F5597; line-height: 1.4;
+  }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; margin-bottom: 24px; }
+  .count { color: #7F7F7F; font-size: 17px; }
+  .count b { color: #333333; font-size: 22px; }
+  section { border: 1px solid #7F7F7F; padding: 22px; margin-bottom: 28px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field.wide { grid-column: 1 / -1; }
+  label { font-weight: bold; font-size: 17px; }
+  .req { color: #7F7F7F; font-size: 15px; font-weight: bold; }
+  input[type="text"], input[type="tel"], input[type="email"], input[type="date"],
+  input[type="search"], textarea, select {
+    font: inherit; font-size: 18px; color: #333333; background: #FFFFFF;
+    border: 1px solid #7F7F7F; padding: 10px 12px; min-height: 52px; width: 100%;
+    min-width: 0; max-width: 100%;
+  }
+  input[type="date"] { display: block; -webkit-appearance: none; appearance: none; text-align: left; }
+  textarea { min-height: 84px; resize: vertical; }
+  input:focus, textarea:focus, select:focus { outline: 3px solid #2F5597; outline-offset: 0; border-color: #2F5597; }
+  input::placeholder { color: #7F7F7F; }
+  button, .file-btn {
+    font: inherit; font-size: 18px; font-weight: bold; cursor: pointer;
+    min-height: 52px; padding: 10px 22px; display: inline-flex;
+    align-items: center; justify-content: center; text-align: center;
+    background: #FFFFFF; color: #333333; border: 2px solid #7F7F7F;
+  }
+  button:active, .file-btn:active { background: #7F7F7F; color: #FFFFFF; }
+  .btn-primary { background: #2F5597; border-color: #2F5597; color: #FFFFFF; }
+  .btn-primary:active { background: #333333; border-color: #333333; }
+  .btn-danger { color: #C00000; border-color: #C00000; }
+  .btn-danger:active { background: #C00000; color: #FFFFFF; }
+  .btn-big { font-size: 20px; min-height: 60px; padding: 12px 40px; }
+  .form-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 22px; }
+  .img-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .img-btns { display: flex; flex-wrap: wrap; gap: 12px; }
+  #imgPreviewArea { flex: 1 1 260px; min-width: 0; }
+  .img-preview { max-width: 360px; width: 100%; border: 1px solid #7F7F7F; display: block; }
+  .img-none { color: #7F7F7F; font-size: 16px; padding-top: 12px; display: inline-block; }
+  .note { color: #7F7F7F; font-size: 15px; margin: 8px 0 0; }
+  .status {
+    position: sticky; top: 0; z-index: 5; background: #FFFFFF;
+    font-weight: bold; font-size: 18px; margin: 0 0 20px; padding: 10px 0;
+    border-bottom: 3px solid currentColor; overflow-wrap: anywhere;
+  }
+  .status.ok { color: #548235; }
+  .status.err { color: #C00000; }
+  .info { color: #7F7F7F; font-size: 16px; margin: 6px 0 0; }
+  .info.warn { color: #C00000; font-weight: bold; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-bottom: 8px; }
+  .toolbar .grow { flex: 1 1 260px; min-width: 0; }
+  .toolbar .sortbox { flex: 0 1 280px; min-width: 0; }
+  .toolbar label { display: block; margin-bottom: 4px; }
+  .card {
+    border: 1px solid #7F7F7F; padding: 18px; margin-top: 18px;
+    display: grid; grid-template-columns: 300px 1fr; gap: 20px;
+  }
+  .card > div { min-width: 0; }
+  .card.no-img { grid-template-columns: 1fr; }
+  .card img { width: 100%; border: 1px solid #7F7F7F; display: block; cursor: pointer; }
+  .card img:not([src]) { aspect-ratio: 91 / 55; }
+  button:disabled { cursor: wait; color: #7F7F7F; border-color: #7F7F7F; background: #FFFFFF; }
+  .card p { overflow-wrap: anywhere; }
+  .card .company { font-size: 19px; font-weight: bold; color: #2F5597; margin: 0; }
+  .card .kana { color: #7F7F7F; font-size: 15px; margin: 4px 0 0; }
+  .card .name { font-size: 26px; font-weight: bold; margin: 2px 0 4px; line-height: 1.35; }
+  .card .role { color: #333333; margin: 0 0 12px; }
+  .card dl { margin: 0; display: grid; grid-template-columns: 110px 1fr; row-gap: 5px; }
+  .card dt { color: #7F7F7F; font-size: 16px; padding-top: 2px; }
+  .card dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; min-width: 0; }
+  .card a { color: #2F5597; }
+  .card-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+  .empty {
+    border: 1px solid #7F7F7F; padding: 40px 20px; margin-top: 18px;
+    text-align: center; color: #7F7F7F; font-size: 19px;
+  }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(51,51,51,0.55);
+    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 10;
+  }
+  .overlay.open { display: flex; }
+  .dialog {
+    background: #FFFFFF; border: 2px solid #333333; padding: 26px; max-width: 560px; width: 100%;
+    max-height: calc(100vh - 40px); overflow-y: auto;
+  }
+  .dialog p { margin: 0 0 20px; font-size: 19px; overflow-wrap: anywhere; }
+  .dialog .form-actions { margin-top: 0; }
+  .dialog img { width: 100%; border: 1px solid #7F7F7F; display: block; margin-bottom: 18px; }
+  .dialog.wide { max-width: 900px; }
+  @media (max-width: 720px) {
+    main { padding: 18px 14px 40px; }
+    section { padding: 16px 14px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .card { grid-template-columns: 1fr; }
+    .card dl { grid-template-columns: 96px 1fr; }
+    .form-actions button, .toolbar button, .toolbar .file-btn, .img-btns .file-btn { flex: 1 1 auto; }
+    .btn-big { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <h1>名刺管理アプリ</h1>
+    <span class="count">登録 <b id="totalCount">0</b> 件</span>
+  </div>
+
+  <p class="status" id="status" aria-live="polite" hidden></p>
+
+  <section aria-labelledby="formTitle">
+    <h2 id="formTitle">名刺を登録</h2>
+    <form id="cardForm" novalidate>
+      <div class="form-grid">
+        <div class="field">
+          <label for="fCompany">会社名 <span class="req">※会社名か氏名のどちらか必須</span></label>
+          <input type="text" id="fCompany" autocomplete="organization" />
+        </div>
+        <div class="field">
+          <label for="fName">氏名</label>
+          <input type="text" id="fName" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="fCompanyKana">会社名（ふりがな）</label>
+          <input type="text" id="fCompanyKana" placeholder="例：さんぷるしょうじ" />
+        </div>
+        <div class="field">
+          <label for="fNameKana">氏名（ふりがな）</label>
+          <input type="text" id="fNameKana" placeholder="例：やまだ たろう" />
+          <p class="note">ふりがなを入れると、会社名順・氏名順が読みの順に並び、読みでも検索できます。</p>
+        </div>
+        <div class="field">
+          <label for="fDept">部署</label>
+          <input type="text" id="fDept" />
+        </div>
+        <div class="field">
+          <label for="fTitle">役職</label>
+          <input type="text" id="fTitle" />
+        </div>
+        <div class="field">
+          <label for="fPhone">電話番号</label>
+          <input type="tel" id="fPhone" autocomplete="tel" />
+        </div>
+        <div class="field">
+          <label for="fEmail">メールアドレス</label>
+          <input type="email" id="fEmail" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="fDate">交換日</label>
+          <input type="date" id="fDate" />
+        </div>
+        <div class="field">
+          <label for="fAddress">住所</label>
+          <input type="text" id="fAddress" autocomplete="street-address" />
+        </div>
+        <div class="field wide">
+          <label for="fMemo">メモ（交換した場所・話した内容など）</label>
+          <textarea id="fMemo"></textarea>
+        </div>
+        <div class="field wide">
+          <label>名刺画像</label>
+          <div class="img-row">
+            <div>
+              <div class="img-btns">
+                <label class="file-btn" for="fImage">画像を選ぶ</label>
+                <label class="file-btn" for="fCamera" id="cameraBtn" hidden>カメラで撮影</label>
+              </div>
+              <input type="file" id="fImage" accept="image/*" hidden />
+              <input type="file" id="fCamera" accept="image/*" capture="environment" hidden />
+              <p class="note">画像は自動で縮小して保存します。</p>
+            </div>
+            <div id="imgPreviewArea">
+              <span class="img-none">画像なし</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary btn-big" id="submitBtn">登録する</button>
+        <button type="button" id="clearBtn">入力をクリア</button>
+        <button type="button" id="cancelEditBtn" hidden>編集をやめる</button>
+      </div>
+    </form>
+  </section>
+
+  <section aria-labelledby="listTitle">
+    <h2 id="listTitle">名刺一覧</h2>
+    <div class="toolbar">
+      <div class="grow">
+        <label for="searchInput">検索（スペース区切りで絞り込み）</label>
+        <input type="search" id="searchInput" placeholder="会社名・氏名・ふりがな・電話・メールなど" />
+      </div>
+      <div class="sortbox">
+        <label for="sortSelect">並び替え</label>
+        <select id="sortSelect">
+          <option value="dateDesc">交換日が新しい順</option>
+          <option value="dateAsc">交換日が古い順</option>
+          <option value="company">会社名順</option>
+          <option value="name">氏名順</option>
+        </select>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button type="button" id="csvBtn">CSV保存</button>
+      <button type="button" id="backupBtn">バックアップ保存（JSON）</button>
+      <label class="file-btn" for="importFile">バックアップ読み込み</label>
+      <input type="file" id="importFile" accept=".json,application/json" hidden />
+    </div>
+    <p class="note">データはこのブラウザ内の大容量保存領域に保存されます。ブラウザの「閲覧データの削除」で「Cookieとサイトデータ」を消すと名刺も消えるため、定期的にバックアップ保存してください。CSVは表示中の名刺を保存します（画像は含まれません）。</p>
+    <p class="info" id="backupInfo"></p>
+    <p class="info" id="capacityInfo"></p>
+    <p class="count" id="shownCount" style="margin-top:14px;"></p>
+    <div id="listArea"></div>
+  </section>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="dialog" id="dialog" role="dialog" aria-modal="true">
+    <p id="dialogText"></p>
+    <div id="dialogBody"></div>
+    <div class="form-actions" id="dialogActions"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var APP = "名刺管理アプリ";
+  var DB_NAME = APP + "_DB";                 /* 大容量保存領域（IndexedDB）の名前 */
+  var OLD_KEY = APP + "_データ";             /* 旧方式（localStorage）のデータ。初回起動時に移行して削除 */
+  var KEY_BACKUP = APP + "_最終バックアップ";
+  var KEY_BROKEN = APP + "_破損データ退避";
+  var CH_NAME = APP + "_同期";
+  var TEXT_FIELDS = ["company", "companyKana", "name", "nameKana", "dept", "title", "phone", "email", "date", "address", "memo"];
+  var IMAGE_RE = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+  var ID_RE = /^[a-z0-9]{6,40}$/;
+  var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  var IMG_MAX = 1600, IMG_QUALITY = 0.8;      /* 容量に余裕があるため画像を高画質で保存 */
+  var collator = (typeof Intl !== "undefined" && Intl.Collator) ? new Intl.Collator("ja") : null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $("cardForm"), statusEl = $("status"), overlay = $("overlay");
+  var db = null;
+  var loaded = false;
+  var cards = [];                             /* 文字情報のみ（画像は都度読み込む） */
+  var editingId = null;
+  var img = { blob: null, token: "" };        /* フォームの画像。token は変更判定用 */
+  var imgSeq = 0, idSeq = 0;
+  var previewUrl = "";
+  var urlCache = {};
+  var busy = false;
+  var channel = null;
+  var baseline = "";
+  var statusTimer = null, searchTimer = null;
+
+  /* ---------- 大容量保存領域（IndexedDB） ---------- */
+  function openDB() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error("IndexedDBなし")); return; }
+      var req;
+      try { req = indexedDB.open(DB_NAME, 1); } catch (e) { reject(e); return; }
+      req.onupgradeneeded = function () {
+        var d = req.result;
+        if (!d.objectStoreNames.contains("cards")) d.createObjectStore("cards", { keyPath: "id" });
+        if (!d.objectStoreNames.contains("images")) d.createObjectStore("images");
+      };
+      req.onsuccess = function () {
+        var d = req.result;
+        d.onversionchange = function () { d.close(); };
+        resolve(d);
+      };
+      req.onerror = function () { reject(req.error); };
+      req.onblocked = function () { reject(new Error("blocked")); };
+    });
+  }
+  function tx(stores, mode, work) {
+    return new Promise(function (resolve, reject) {
+      if (!db) { reject(new Error("保存領域なし")); return; }
+      var t, result;
+      try { t = db.transaction(stores, mode); } catch (e) { reject(e); return; }
+      t.oncomplete = function () { resolve(result); };
+      t.onerror = function () { reject(t.error); };
+      t.onabort = function () { reject(t.error || new Error("中断")); };
+      try { result = work(t); } catch (e) { try { t.abort(); } catch (x) { /* 既に終了 */ } reject(e); }
+    });
+  }
+  function dbGet(store, method, arg) {
+    return tx([store], "readonly", function (t) { return t.objectStore(store)[method](arg); })
+      .then(function (r) { return r ? r.result : undefined; });
+  }
+  /* imageOp：undefined＝画像は変更なし、null＝削除、Blob＝保存 */
+  function dbPutCard(card, imageOp) {
+    return tx(["cards", "images"], "readwrite", function (t) {
+      t.objectStore("cards").put(card);
+      if (imageOp === null) t.objectStore("images").delete(card.id);
+      else if (imageOp) t.objectStore("images").put(imageOp, card.id);
+    });
+  }
+  function dbDelete(id) {
+    return tx(["cards", "images"], "readwrite", function (t) {
+      t.objectStore("cards").delete(id);
+      t.objectStore("images").delete(id);
+    });
+  }
+  /* records：[{card, blob}]。clearFirst=true で全件置き換え（1回の処理でまとめて確定） */
+  function dbAddMany(records, clearFirst) {
+    return tx(["cards", "images"], "readwrite", function (t) {
+      var cs = t.objectStore("cards"), is = t.objectStore("images");
+      if (clearFirst) { cs.clear(); is.clear(); }
+      records.forEach(function (r) {
+        cs.put(r.card);
+        if (r.blob) is.put(r.blob, r.card.id);
+      });
+    });
+  }
+  function getImageUrl(id) {
+    if (urlCache[id]) return Promise.resolve(urlCache[id]);
+    return dbGet("images", "get", id).then(function (b) {
+      if (!b) return "";
+      urlCache[id] = URL.createObjectURL(b);
+      return urlCache[id];
+    }).catch(function () { return ""; });
+  }
+  function dropUrl(id) {
+    if (urlCache[id]) { URL.revokeObjectURL(urlCache[id]); delete urlCache[id]; }
+  }
+  function clearUrls() { Object.keys(urlCache).forEach(dropUrl); }
+
+  /* 書き込みの共通処理（二重操作防止・エラー表示） */
+  function write(fn) {
+    if (!db) { showStatus("保存できません。このブラウザでは保存機能が使えません。", true); return Promise.resolve(false); }
+    if (busy) { showStatus("処理中です。少し待ってから操作してください。", true); return Promise.resolve(false); }
+    setBusy(true);
+    return fn().then(function () { return true; }, function (e) {
+      var quota = e && e.name === "QuotaExceededError";
+      showStatus(quota ? "保存できませんでした。パソコンの空き容量が不足しています。バックアップ後、不要な名刺を削除してください。"
+        : "保存できませんでした。もう一度お試しください。（" + ((e && e.name) || "エラー") + "）", true);
+      return false;
+    }).then(function (ok) { setBusy(false); return ok; });
+  }
+  function setBusy(flag) {
+    busy = flag;
+    $("submitBtn").disabled = flag;
+    $("backupBtn").disabled = flag;
+  }
+  function notifyOthers() {
+    if (channel) { try { channel.postMessage("changed"); } catch (e) { /* 通知できなくても保存は完了 */ } }
+  }
+
+  /* ---------- データ整形 ---------- */
+  function isValidCard(c) { return c && typeof c === "object" && !Array.isArray(c); }
+  function sanitize(c) {
+    var out = { id: (typeof c.id === "string" && ID_RE.test(c.id)) ? c.id : newId() };
+    TEXT_FIELDS.forEach(function (f) { out[f] = typeof c[f] === "string" ? c[f] : ""; });
+    if (!DATE_RE.test(out.date)) out.date = "";
+    out.hasImage = c.hasImage === true;
+    return out;
+  }
+  function newId() {
+    idSeq = (idSeq + 1) % 1296;
+    return Date.now().toString(36) + idSeq.toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+  /* 旧データ・バックアップ（画像はdata URL）を保存用の形に変える */
+  function toRecords(arr, freshIds) {
+    var seen = {}, out = [];
+    arr.forEach(function (c) {
+      if (!isValidCard(c)) return;
+      var card = sanitize(c);
+      if (freshIds || seen[card.id]) card.id = newId();
+      seen[card.id] = true;
+      var blob = (typeof c.image === "string" && IMAGE_RE.test(c.image)) ? dataUrlToBlob(c.image) : null;
+      card.hasImage = !!blob;
+      out.push({ card: card, blob: blob });
+    });
+    return out;
+  }
+  function dataUrlToBlob(u) {
+    try {
+      var mime = u.slice(5, u.indexOf(";"));
+      var bin = atob(u.slice(u.indexOf(",") + 1));
+      var arr = new Uint8Array(bin.length);
+      for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+      return new Blob([arr], { type: mime });
+    } catch (e) { return null; }
+  }
+  function blobToDataUrl(b) {
+    return new Promise(function (resolve) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result)); };
+      r.onerror = function () { resolve(""); };
+      r.readAsDataURL(b);
+    });
+  }
+
+  /* ---------- 共通 ---------- */
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+  function nfkc(s) {
+    s = String(s == null ? "" : s);
+    return s.normalize ? s.normalize("NFKC") : s;
+  }
+  /* 検索・並び替え用：全角半角・大小文字・カタカナひらがなをそろえる */
+  function norm(s) {
+    return nfkc(s).toLowerCase()
+      .replace(/[ァ-ヶ]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0x60); })
+      .replace(/\s+/g, " ").trim();
+  }
+  function compact(s) { return norm(s).replace(/ /g, ""); }
+  function digits(s) { return nfkc(s).replace(/[^0-9]/g, ""); }
+  function showStatus(msg, isError) {
+    clearTimeout(statusTimer);
+    statusEl.textContent = msg ? (isError ? "注意：" + msg : msg) : "";
+    statusEl.className = "status " + (isError ? "err" : "ok");
+    statusEl.hidden = !msg;
+    if (msg && !isError) statusTimer = setTimeout(function () { showStatus("", false); }, 6000);
+  }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function fmtDate(s) {
+    if (!s) return "";
+    var p = s.split("-");
+    return p.length === 3 ? p[0] + "/" + Number(p[1]) + "/" + Number(p[2]) : s;
+  }
+  function fmtSize(b) {
+    if (b >= 1e9) return (b / 1e9).toFixed(1) + "GB";
+    if (b >= 1e6) return Math.round(b / 1e6) + "MB";
+    return Math.max(0, Math.round(b / 1e3)) + "KB";
+  }
+  function labelOf(c) { return [c.company, c.name].filter(Boolean).join("　") || "（会社名・氏名なし）"; }
+  function dupKey(c) { return compact(c.company) + "|" + compact(c.name); }
+  function fullKey(c) { return dupKey(c) + "|" + digits(c.phone) + "|" + compact(c.email); }
+  function findCard(id) { return cards.find(function (x) { return x.id === id; }); }
+
+  function updateInfo() {
+    var bk = $("backupInfo"), last = null;
+    try { last = localStorage.getItem(KEY_BACKUP); } catch (e) { last = null; }
+    var t = last ? Date.parse(last) : NaN;
+    if (isNaN(t)) {
+      bk.textContent = cards.length ? "注意：まだバックアップしていません。ブラウザのデータが消えると名刺も消えます。" : "最終バックアップ：未実施";
+      bk.className = cards.length ? "info warn" : "info";
+    } else {
+      var d = new Date(t);
+      var days = Math.max(0, Math.floor((Date.now() - t) / 86400000));
+      var txt = d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() + "（" + (days === 0 ? "今日" : days + "日前") + "）";
+      if (days >= 30 && cards.length) {
+        bk.textContent = "注意：最終バックアップ " + txt + "。30日以上たっています。";
+        bk.className = "info warn";
+      } else {
+        bk.textContent = "最終バックアップ：" + txt;
+        bk.className = "info";
+      }
+    }
+    var cap = $("capacityInfo");
+    if (!db || !navigator.storage || !navigator.storage.estimate) { cap.textContent = ""; return; }
+    navigator.storage.estimate().then(function (est) {
+      var used = est.usage || 0, quota = est.quota || 0;
+      var txt2 = "保存容量の目安：約" + fmtSize(used) + " 使用" + (quota ? "（上限 約" + fmtSize(quota) + "）" : "");
+      if (quota && used / quota >= 0.8) {
+        cap.textContent = "注意：" + txt2 + "。残りわずかです。バックアップ後、不要な名刺を削除してください。";
+        cap.className = "info warn";
+      } else {
+        cap.textContent = txt2;
+        cap.className = "info";
+      }
+    }).catch(function () { cap.textContent = ""; });
+  }
+
+  /* ---------- フォーム ---------- */
+  function readForm() {
+    return {
+      company: $("fCompany").value.trim(),
+      companyKana: $("fCompanyKana").value.trim(),
+      name: $("fName").value.trim(),
+      nameKana: $("fNameKana").value.trim(),
+      dept: $("fDept").value.trim(),
+      title: $("fTitle").value.trim(),
+      phone: nfkc($("fPhone").value).trim(),
+      email: nfkc($("fEmail").value).trim(),
+      date: DATE_RE.test($("fDate").value) ? $("fDate").value : "",
+      address: $("fAddress").value.trim(),
+      memo: $("fMemo").value.trim(),
+      imgToken: img.token
+    };
+  }
+  function snapshot() { return JSON.stringify(readForm()); }
+  function isDirty() { return snapshot() !== baseline; }
+  function cardFromForm(data, id) {
+    var c = { id: id };
+    TEXT_FIELDS.forEach(function (f) { c[f] = data[f]; });
+    c.hasImage = !!img.blob;
+    return c;
+  }
+
+  function resetForm() {
+    form.reset();
+    editingId = null;
+    img = { blob: null, token: "" };
+    $("fDate").value = todayStr();
+    $("formTitle").textContent = "名刺を登録";
+    $("submitBtn").textContent = "登録する";
+    $("cancelEditBtn").hidden = true;
+    renderPreview();
+    baseline = snapshot();
+  }
+  function renderPreview() {
+    if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ""; }
+    var area = $("imgPreviewArea");
+    if (!img.blob) {
+      area.innerHTML = '<span class="img-none">画像なし</span>';
+      return;
+    }
+    previewUrl = URL.createObjectURL(img.blob);
+    area.innerHTML = '<img class="img-preview" alt="選択中の名刺画像" src="' + esc(previewUrl) + '" />' +
+      '<div style="margin-top:10px;"><button type="button" id="removeImgBtn" class="btn-danger">画像を取り消す</button></div>';
+    $("removeImgBtn").addEventListener("click", function () {
+      img = { blob: null, token: editingId ? "removed" : "" };
+      renderPreview();
+    });
+  }
+
+  /* 入力中の内容を捨てる前に確認する */
+  function confirmDiscard(msg, okText, fn) {
+    if (!isDirty()) { fn(); return; }
+    openDialog(msg, "", [
+      { text: okText, cls: "btn-danger", fn: fn },
+      { text: "やめる", cls: "", fn: null }
+    ]);
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (busy) return;
+    var data = readForm();
+    if (!data.company && !data.name) {
+      showStatus("会社名か氏名のどちらかを入力してください。", true);
+      $("fCompany").focus();
+      return;
+    }
+    if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+      showStatus("メールアドレスの形式を確認してください（例：taro@example.co.jp）。", true);
+      $("fEmail").focus();
+      return;
+    }
+    if (editingId) { saveEdit(data); return; }
+    var key = dupKey(data);
+    var dupCount = cards.filter(function (c) { return dupKey(c) === key; }).length;
+    if (dupCount) {
+      openDialog("「" + labelOf(data) + "」はすでに" + dupCount + "件登録されています。それでも登録しますか？", "", [
+        { text: "登録する", cls: "btn-primary", fn: function () { addCard(data); } },
+        { text: "やめる", cls: "", fn: null }
+      ]);
+      return;
+    }
+    addCard(data);
+  });
+
+  function addCard(data) {
+    var card = cardFromForm(data, newId());
+    var blob = img.blob;
+    write(function () { return dbPutCard(card, blob || undefined); }).then(function (ok) {
+      if (!ok) return;
+      cards.push(card);
+      notifyOthers();
+      $("searchInput").value = "";
+      resetForm();
+      render();
+      updateInfo();
+      showStatus("登録しました。", false);
+    });
+  }
+  function saveEdit(data) {
+    var id = editingId;
+    if (!findCard(id)) { showStatus("編集対象が見つかりませんでした。別の画面で削除された可能性があります。", true); return; }
+    var card = cardFromForm(data, id);
+    var op = img.token === "orig" ? undefined : (img.blob || null);
+    write(function () { return dbPutCard(card, op); }).then(function (ok) {
+      if (!ok) return;
+      var idx = cards.findIndex(function (c) { return c.id === id; });
+      if (idx >= 0) cards[idx] = card; else cards.push(card);
+      if (op !== undefined) dropUrl(id);
+      notifyOthers();
+      resetForm();
+      render();
+      updateInfo();
+      showStatus("変更を保存しました。", false);
+    });
+  }
+
+  $("clearBtn").addEventListener("click", function () {
+    confirmDiscard("入力中の内容を消します。よろしいですか？", "消す", function () { resetForm(); showStatus("", false); });
+  });
+  $("cancelEditBtn").addEventListener("click", function () {
+    confirmDiscard("変更を保存せずに編集をやめますか？", "保存せずにやめる", function () { resetForm(); showStatus("", false); });
+  });
+
+  function onImagePicked() {
+    var file = this.files && this.files[0];
+    this.value = "";
+    if (!file) return;
+    if (file.type && file.type.indexOf("image/") !== 0) {
+      showStatus("画像ファイルを選んでください。", true);
+      return;
+    }
+    shrinkImage(file, function (blob) {
+      if (!blob) { showStatus("画像を読み込めませんでした。別の画像で試してください。", true); return; }
+      img = { blob: blob, token: "new" + (++imgSeq) };
+      renderPreview();
+      showStatus("画像を取り込みました。登録ボタンで保存されます。", false);
+    });
+  }
+  $("fImage").addEventListener("change", onImagePicked);
+  $("fCamera").addEventListener("change", onImagePicked);
+  if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) $("cameraBtn").hidden = false;
+
+  function shrinkImage(file, done) {
+    var url = URL.createObjectURL(file);
+    var im = new Image();
+    im.onload = function () {
+      URL.revokeObjectURL(url);
+      var w = im.naturalWidth, h = im.naturalHeight;
+      if (!w || !h) { done(null); return; }
+      var scale = Math.min(1, IMG_MAX / Math.max(w, h));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(w * scale));
+      canvas.height = Math.max(1, Math.round(h * scale));
+      var ctx = canvas.getContext("2d");
+      if (!ctx) { done(null); return; }
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(im, 0, 0, canvas.width, canvas.height);
+      try { canvas.toBlob(function (b) { done(b || null); }, "image/jpeg", IMG_QUALITY); }
+      catch (e) { done(null); }
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); done(null); };
+    im.src = url;
+  }
+
+  /* ---------- 一覧 ---------- */
+  function cmp(x, y) {
+    if (x === y) return 0;
+    if (!x) return 1;
+    if (!y) return -1;
+    return collator ? collator.compare(x, y) : (x < y ? -1 : 1);
+  }
+  function cmpDate(x, y, asc) {
+    if (x === y) return 0;
+    if (!x) return 1;
+    if (!y) return -1;
+    return asc ? (x < y ? -1 : 1) : (x > y ? -1 : 1);
+  }
+  function companyKey(c) { return compact(c.companyKana || c.company); }
+  function nameKey(c) { return compact(c.nameKana || c.name); }
+
+  function visibleCards() {
+    var terms = norm($("searchInput").value).split(" ").filter(Boolean);
+    var list = cards.filter(function (c) {
+      if (!terms.length) return true;
+      var hay = [c.company, c.companyKana, c.name, c.nameKana, c.dept, c.title, c.phone, c.email,
+        c.address, c.memo, fmtDate(c.date), c.date].map(compact).join("\n");
+      var phoneDigits = digits(c.phone);
+      return terms.every(function (t) {
+        if (hay.indexOf(t) >= 0) return true;
+        if (/^[0-9()+\-]+$/.test(t)) {
+          var d = t.replace(/[^0-9]/g, "");
+          return d.length >= 2 && phoneDigits.indexOf(d) >= 0;
+        }
+        return false;
+      });
+    });
+    var mode = $("sortSelect").value;
+    list.sort(function (a, b) {
+      if (mode === "company") return cmp(companyKey(a), companyKey(b)) || cmp(nameKey(a), nameKey(b));
+      if (mode === "name") return cmp(nameKey(a), nameKey(b)) || cmp(companyKey(a), companyKey(b));
+      return cmpDate(a.date, b.date, mode === "dateAsc") || cmp(companyKey(a), companyKey(b));
+    });
+    return list;
+  }
+
+  function row(label, valueHtml) {
+    return valueHtml ? "<dt>" + label + "</dt><dd>" + valueHtml + "</dd>" : "";
+  }
+
+  var observer = null;
+  function loadImg(el) {
+    var id = el.getAttribute("data-img");
+    getImageUrl(id).then(function (url) {
+      if (!el.isConnected) return;
+      if (url) el.src = url;
+      else el.alt = "画像を読み込めませんでした";
+    });
+  }
+
+  function render() {
+    $("totalCount").textContent = cards.length;
+    var area = $("listArea");
+    if (!loaded) {
+      $("shownCount").textContent = "";
+      area.innerHTML = '<div class="empty">読み込み中です…</div>';
+      return;
+    }
+    var list = visibleCards();
+    var q = $("searchInput").value.trim();
+    $("shownCount").textContent = cards.length === 0 ? "" :
+      (q ? "検索結果 " + list.length + " 件" : "全 " + list.length + " 件を表示中");
+    if (observer) { observer.disconnect(); observer = null; }
+
+    if (cards.length === 0) {
+      area.innerHTML = '<div class="empty">まだ名刺が登録されていません。<br />上のフォームから登録してください。</div>';
+      return;
+    }
+    if (list.length === 0) {
+      area.innerHTML = '<div class="empty">検索に一致する名刺がありません。</div>';
+      return;
+    }
+    area.innerHTML = list.map(function (c) {
+      var role = [c.dept, c.title].filter(Boolean).join("　");
+      var tel = nfkc(c.phone).replace(/[^0-9+]/g, "");
+      var phoneHtml = c.phone ? (tel ? '<a href="tel:' + esc(tel) + '">' + esc(c.phone) + "</a>" : esc(c.phone)) : "";
+      var mailHtml = c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + "</a>" : "";
+      return '<article class="card' + (c.hasImage ? "" : " no-img") + '">' +
+        (c.hasImage ? '<div><img data-img="' + esc(c.id) + '" alt="' + esc(labelOf(c) + "の名刺画像") +
+          '" title="クリックで拡大" /></div>' : "") +
+        "<div>" +
+          (c.company ? '<p class="company">' + esc(c.company) + "</p>" : "") +
+          (c.nameKana ? '<p class="kana">' + esc(c.nameKana) + "</p>" : "") +
+          (c.name ? '<p class="name">' + esc(c.name) + "</p>" : "") +
+          (!c.company && !c.name ? '<p class="name">（会社名・氏名なし）</p>' : "") +
+          (role ? '<p class="role">' + esc(role) + "</p>" : "") +
+          "<dl>" +
+            row("電話番号", phoneHtml) +
+            row("メール", mailHtml) +
+            row("交換日", esc(fmtDate(c.date))) +
+            row("住所", esc(c.address)) +
+            row("メモ", esc(c.memo)) +
+          "</dl>" +
+          '<div class="card-actions">' +
+            '<button type="button" data-edit="' + esc(c.id) + '">編集</button>' +
+            '<button type="button" class="btn-danger" data-del="' + esc(c.id) + '">削除</button>' +
+          "</div>" +
+        "</div></article>";
+    }).join("");
+
+    area.querySelectorAll("[data-edit]").forEach(function (btn) {
+      btn.addEventListener("click", function () { startEdit(btn.getAttribute("data-edit")); });
+    });
+    area.querySelectorAll("[data-del]").forEach(function (btn) {
+      btn.addEventListener("click", function () { confirmDelete(btn.getAttribute("data-del")); });
+    });
+    var imgs = area.querySelectorAll("img[data-img]");
+    imgs.forEach(function (el) {
+      el.addEventListener("click", function () { zoomImage(el.getAttribute("data-img")); });
+    });
+    /* 画像は画面に近づいた分だけ読み込む（件数が多くても重くならない） */
+    if ("IntersectionObserver" in window) {
+      var obs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) { obs.unobserve(en.target); loadImg(en.target); }
+        });
+      }, { rootMargin: "600px 0px" });
+      imgs.forEach(function (el) { obs.observe(el); });
+      observer = obs;
+    } else {
+      imgs.forEach(loadImg);
+    }
+  }
+
+  function goToForm() {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    try { $("fCompany").focus({ preventScroll: true }); } catch (e) { $("fCompany").focus(); }
+  }
+
+  function startEdit(id) {
+    if (!findCard(id)) return;
+    if (editingId === id) { goToForm(); return; }
+    confirmDiscard("入力中の内容があります。破棄して、この名刺の編集を始めますか？", "破棄して編集する", function () { fillEdit(id); });
+  }
+  function fillEdit(id) {
+    var c = findCard(id);
+    if (!c) return;
+    editingId = id;
+    $("fCompany").value = c.company;
+    $("fCompanyKana").value = c.companyKana;
+    $("fName").value = c.name;
+    $("fNameKana").value = c.nameKana;
+    $("fDept").value = c.dept;
+    $("fTitle").value = c.title;
+    $("fPhone").value = c.phone;
+    $("fEmail").value = c.email;
+    $("fDate").value = c.date;
+    $("fAddress").value = c.address;
+    $("fMemo").value = c.memo;
+    img = { blob: null, token: "" };
+    $("formTitle").textContent = "名刺を編集";
+    $("submitBtn").textContent = "変更を保存";
+    $("cancelEditBtn").hidden = false;
+    var imgLoad = c.hasImage ? dbGet("images", "get", id).catch(function () { return null; }) : Promise.resolve(null);
+    imgLoad.then(function (b) {
+      if (editingId !== id) return;
+      if (b) img = { blob: b, token: "orig" };
+      renderPreview();
+      baseline = snapshot();
+    });
+    renderPreview();
+    baseline = snapshot();
+    showStatus("編集中です。内容を直して「変更を保存」を押してください。", false);
+    goToForm();
+  }
+
+  function confirmDelete(id) {
+    var c = findCard(id);
+    if (!c) return;
+    openDialog("「" + labelOf(c) + "」の名刺を削除します。よろしいですか？", "", [
+      { text: "削除する", cls: "btn-danger", fn: function () {
+          write(function () { return dbDelete(id); }).then(function (ok) {
+            if (!ok) return;
+            cards = cards.filter(function (x) { return x.id !== id; });
+            dropUrl(id);
+            notifyOthers();
+            if (editingId === id) resetForm();
+            render();
+            updateInfo();
+            showStatus("削除しました。", false);
+          });
+        } },
+      { text: "やめる", cls: "", fn: null }
+    ]);
+  }
+
+  function zoomImage(id) {
+    var c = findCard(id);
+    if (!c || !c.hasImage) return;
+    var label = labelOf(c);
+    getImageUrl(id).then(function (url) {
+      if (!url) { showStatus("画像を読み込めませんでした。", true); return; }
+      openDialog(label, '<img src="' + esc(url) + '" alt="' + esc(label + "の名刺画像") + '" />', [
+        { text: "閉じる", cls: "btn-primary", fn: null }
+      ], true);
+    });
+  }
+
+  /* ---------- ダイアログ ---------- */
+  function openDialog(text, bodyHtml, actions, wide) {
+    $("dialogText").textContent = text;
+    $("dialogBody").innerHTML = bodyHtml || "";
+    $("dialog").className = "dialog" + (wide ? " wide" : "");
+    var box = $("dialogActions");
+    box.innerHTML = "";
+    actions.forEach(function (a) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = a.text;
+      if (a.cls) b.className = a.cls;
+      b.addEventListener("click", function () {
+        closeDialog();
+        if (a.fn) a.fn();
+      });
+      box.appendChild(b);
+    });
+    overlay.classList.add("open");
+    var first = box.querySelector("button");
+    if (first) first.focus();
+  }
+  function closeDialog() { overlay.classList.remove("open"); }
+  overlay.addEventListener("click", function (e) { if (e.target === overlay) closeDialog(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && overlay.classList.contains("open")) closeDialog();
+  });
+
+  /* ---------- CSV・バックアップ ---------- */
+  function download(filename, blob) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+  function fileStamp() { return todayStr().replace(/-/g, ""); }
+  /* Excelで数式として実行されないよう、先頭が = + - @ の文字（数字の前の+/-を除く）には ' を付ける */
+  function csvCell(v) {
+    v = String(v);
+    if (/^[=@\t\r]/.test(v) || /^[+\-](?![0-9])/.test(v)) v = "'" + v;
+    return '"' + v.replace(/"/g, '""') + '"';
+  }
+
+  $("csvBtn").addEventListener("click", function () {
+    var list = visibleCards();
+    if (list.length === 0) { showStatus("CSVに保存する名刺がありません。", true); return; }
+    var head = ["会社名", "会社名ふりがな", "氏名", "氏名ふりがな", "部署", "役職", "電話番号", "メールアドレス", "交換日", "住所", "メモ"];
+    var lines = [head].concat(list.map(function (c) {
+      return [c.company, c.companyKana, c.name, c.nameKana, c.dept, c.title, c.phone, c.email, fmtDate(c.date), c.address, c.memo];
+    })).map(function (rowArr) { return rowArr.map(csvCell).join(","); });
+    var blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    download("名刺一覧_" + fileStamp() + ".csv", blob);
+    showStatus("CSVを保存しました（" + list.length + "件）。", false);
+  });
+
+  /* 画像込みのバックアップ。1件ずつ組み立てるので件数が多くても止まりにくい */
+  $("backupBtn").addEventListener("click", function () {
+    if (busy) return;
+    if (cards.length === 0) { showStatus("バックアップする名刺がありません。", true); return; }
+    setBusy(true);
+    var list = cards.slice();
+    var parts = ['{"アプリ":' + JSON.stringify(APP) + ',"バージョン":3,"保存日時":' +
+      JSON.stringify(new Date().toISOString()) + ',"名刺":['];
+    var i = 0;
+    function next() {
+      if (i >= list.length) {
+        parts.push("]}");
+        download("名刺バックアップ_" + fileStamp() + ".json", new Blob(parts, { type: "application/json" }));
+        try { localStorage.setItem(KEY_BACKUP, new Date().toISOString()); } catch (e) { /* 記録できなくても保存自体は完了 */ }
+        setBusy(false);
+        updateInfo();
+        showStatus("バックアップを保存しました（" + list.length + "件、画像含む）。", false);
+        return Promise.resolve();
+      }
+      var c = list[i];
+      var out = { id: c.id };
+      TEXT_FIELDS.forEach(function (f) { out[f] = c[f]; });
+      out.image = "";
+      var p = c.hasImage
+        ? dbGet("images", "get", c.id).then(function (b) { return b ? blobToDataUrl(b) : ""; })
+        : Promise.resolve("");
+      return p.then(function (dataUrl) {
+        out.image = IMAGE_RE.test(dataUrl) ? dataUrl : "";
+        parts.push((i ? "," : "") + JSON.stringify(out));
+        i++;
+        if (i % 20 === 0) showStatus("バックアップを作成中… " + i + " / " + list.length + " 件", false);
+        return next();
+      });
+    }
+    next().catch(function () {
+      setBusy(false);
+      showStatus("バックアップを作成できませんでした。もう一度お試しください。", true);
+    });
+  });
+
+  $("importFile").addEventListener("change", function () {
+    var file = this.files && this.files[0];
+    this.value = "";
+    if (!file) return;
+    if (busy) { showStatus("処理中です。少し待ってから操作してください。", true); return; }
+    showStatus("バックアップを読み込み中です…", false);
+    var reader = new FileReader();
+    reader.onload = function () {
+      var recs = null;
+      try {
+        var data = JSON.parse(String(reader.result));
+        var arr = Array.isArray(data) ? data : (data && Array.isArray(data["名刺"]) ? data["名刺"] : null);
+        if (arr) recs = toRecords(arr, true).filter(function (r) { return r.card.company || r.card.name; });
+      } catch (e) { recs = null; }
+      if (!recs || recs.length === 0) {
+        showStatus("読み込めませんでした。このアプリのバックアップファイルを選んでください。", true);
+        return;
+      }
+      showStatus("", false);
+      openDialog("バックアップから" + recs.length + "件を読み込みます。今の登録（" + cards.length + "件）をどうしますか？", "", [
+        { text: "今の登録に追加する（重複は除く）", cls: "btn-primary", fn: function () {
+            var exists = {};
+            cards.forEach(function (c) { exists[fullKey(c)] = true; });
+            var add = recs.filter(function (r) {
+              var k = fullKey(r.card);
+              if (exists[k]) return false;
+              exists[k] = true;
+              return true;
+            });
+            var skipped = recs.length - add.length;
+            if (add.length === 0) { showStatus("追加できる名刺はありませんでした（" + skipped + "件はすべて登録済み）。", false); return; }
+            write(function () { return dbAddMany(add, false); }).then(function (ok) {
+              if (!ok) return;
+              cards = cards.concat(add.map(function (r) { return r.card; }));
+              notifyOthers();
+              render();
+              updateInfo();
+              showStatus(add.length + "件を追加しました" + (skipped ? "（登録済みの" + skipped + "件は除外）" : "") + "。", false);
+            });
+          } },
+        { text: "置き換える", cls: "btn-danger", fn: function () {
+            write(function () { return dbAddMany(recs, true); }).then(function (ok) {
+              if (!ok) return;
+              cards = recs.map(function (r) { return r.card; });
+              clearUrls();
+              notifyOthers();
+              resetForm();
+              render();
+              updateInfo();
+              showStatus(recs.length + "件に置き換えました。", false);
+            });
+          } },
+        { text: "やめる", cls: "", fn: null }
+      ]);
+    };
+    reader.onerror = function () { showStatus("ファイルを読み込めませんでした。", true); };
+    reader.readAsText(file);
+  });
+
+  $("searchInput").addEventListener("input", function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(render, 150);
+  });
+  $("sortSelect").addEventListener("change", render);
+  window.addEventListener("beforeunload", function (e) {
+    if (isDirty() || busy) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  /* ---------- 起動 ---------- */
+  function reloadCards() {
+    return dbGet("cards", "getAll").then(function (all) {
+      cards = (all || []).filter(isValidCard).map(sanitize);
+    });
+  }
+  /* 旧方式（localStorage）のデータがあれば移す。移し終えてから旧データを消す */
+  function migrateOld() {
+    var raw = null;
+    try { raw = localStorage.getItem(OLD_KEY); } catch (e) { raw = null; }
+    if (!raw) return Promise.resolve(null);
+    var data = null;
+    try { data = JSON.parse(raw); } catch (e) { data = null; }
+    if (!Array.isArray(data)) {
+      try {
+        localStorage.setItem(KEY_BROKEN, raw);
+        localStorage.removeItem(OLD_KEY);
+        return Promise.resolve({ msg: "以前の保存データが壊れていたため読み込めませんでした。元のデータは「" + KEY_BROKEN + "」に退避しました。", err: true });
+      } catch (e) {
+        return Promise.resolve({ msg: "以前の保存データが壊れていたため読み込めませんでした。", err: true });
+      }
+    }
+    var recs = toRecords(data, false);
+    return dbAddMany(recs, false).then(function () {
+      try { localStorage.removeItem(OLD_KEY); } catch (e) { /* 次回起動時に再移行（同じIDで上書きのため重複しない） */ }
+      return recs.length ? { msg: "以前のデータ " + recs.length + " 件を、大容量の保存方式に移しました。", err: false } : null;
+    }, function () {
+      return { msg: "以前のデータを新しい保存方式に移せませんでした。データは元の場所に残っています。", err: true };
+    });
+  }
+
+  resetForm();
+  render();
+  openDB().then(function (d) {
+    db = d;
+    return migrateOld();
+  }).then(function (result) {
+    return reloadCards().then(function () { return result; });
+  }).then(function (result) {
+    loaded = true;
+    render();
+    updateInfo();
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().catch(function () { /* 許可されなくても動作に影響なし */ });
+    }
+    try {
+      channel = new BroadcastChannel(CH_NAME);
+      channel.onmessage = function () {
+        reloadCards().then(function () {
+          clearUrls();
+          render();
+          updateInfo();
+          showStatus("別の画面で変更されたため、一覧を最新にしました。", false);
+        }).catch(function () { /* 次回操作時に反映 */ });
+      };
+    } catch (e) { channel = null; }
+    if (result) showStatus(result.msg, result.err);
+  }).catch(function () {
+    loaded = true;
+    $("submitBtn").disabled = true;
+    $("backupBtn").disabled = true;
+    render();
+    updateInfo();
+    showStatus("このブラウザではデータを保存できません（大容量保存領域が使えません）。Edge か Chrome で開いてください。", true);
+  });
+})();
+</script>
+</body>
+</html>
